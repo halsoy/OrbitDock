@@ -1,0 +1,137 @@
+//! Real plugin process + MiraBox wire protocol + local mock game, with no physical hardware.
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use sc_telemetry_mock::MockServer;
+use sc_telemetry_proto::v1::TriggerGameActionStatus;
+use serde_json::{json, Value};
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::{tungstenite::Message, WebSocketStream};
+
+const UUID: &str = sd_protocol::streamdock::UUID;
+const WAIT: Duration = Duration::from_secs(10);
+
+async fn send(socket: &mut WebSocketStream<TcpStream>, value: Value) {
+    socket.send(Message::text(value.to_string())).await.unwrap();
+}
+
+async fn receive(
+    socket: &mut WebSocketStream<TcpStream>,
+    predicate: impl Fn(&Value) -> bool,
+) -> Value {
+    tokio::time::timeout(WAIT, async {
+        loop {
+            let frame = socket.next().await.expect("plugin is connected").unwrap();
+            if let Message::Text(text) = frame {
+                let value: Value = serde_json::from_str(&text).unwrap();
+                if predicate(&value) {
+                    return value;
+                }
+            }
+        }
+    })
+    .await
+    .expect("expected MiraBox response before timeout")
+}
+
+#[tokio::test]
+async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_game() {
+    let game = MockServer::builder()
+        .actions([("v_lights", "lights_controller")])
+        .passphrase("orbitdock-functional-test")
+        .trigger_status(TriggerGameActionStatus::Ok)
+        .hang()
+        .start()
+        .await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let bundle = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../com.cloudimperiumgames.stardeck.sdPlugin");
+    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_sc-streamdeck"))
+        .args([
+            "-port",
+            &port.to_string(),
+            "-pluginUUID",
+            UUID,
+            "-registerEvent",
+            "registerPlugin",
+            "-info",
+            &json!({"application":{"platform":"windows","version":"3.10"},
+                "devices":[{"id":"n3","name":"N3 E_112E","type":0,"size":{"columns":3,"rows":2}}]})
+            .to_string(),
+        ])
+        .env("SC_STREAMDECK_PLUGIN_DIR", &bundle)
+        .current_dir(&bundle)
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let (stream, _) = tokio::time::timeout(WAIT, listener.accept())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+    let registration = receive(&mut socket, |v| v["event"] == "registerPlugin").await;
+    assert_eq!(registration["uuid"], UUID);
+    receive(&mut socket, |v| v["event"] == "getGlobalSettings").await;
+    send(
+        &mut socket,
+        json!({"event":"didReceiveGlobalSettings","payload":{"settings":{
+            "host":"127.0.0.1","port":game.addr().port(),"passphrase":"orbitdock-functional-test",
+            "passphrase_from_game":false,"auto_profile_switch":false,"key_intro":"off"
+        }}}),
+    )
+    .await;
+    let action = format!("{UUID}.trigger");
+    let settings = json!({"action_name":"v_lights","press_effect":"check"});
+    send(
+        &mut socket,
+        json!({"event":"willAppear","action":action,"context":"lights","device":"n3",
+        "payload":{"controller":"Keypad","settings":settings}}),
+    )
+    .await;
+    game.wait_for_list_actions_calls(1, WAIT).await;
+    game.wait_for_stream_opens(1, WAIT).await;
+    assert!(
+        game.counters().trigger_calls.is_empty(),
+        "rendering must not send actions"
+    );
+    send(&mut socket, json!({"event":"keyDown","action":action,"context":"lights","device":"n3","payload":{"settings":settings}})).await;
+    assert_eq!(game.wait_for_trigger_calls(1, WAIT).await, vec!["v_lights"]);
+    receive(&mut socket, |v| {
+        v["event"] == "showOk" && v["context"] == "lights"
+    })
+    .await;
+    send(&mut socket, json!({"event":"keyUp","action":action,"context":"lights","device":"n3","payload":{"settings":settings}})).await;
+    send(&mut socket, json!({"event":"propertyInspectorDidAppear","action":action,"context":"lights","device":"n3"})).await;
+    let inspector = receive(&mut socket, |v| {
+        v["event"] == "sendToPropertyInspector" && v["context"] == "lights"
+    })
+    .await;
+    assert_eq!(inspector["action"], action);
+    assert_eq!(inspector["payload"]["source"], "live");
+    assert_eq!(inspector["payload"]["actions"][0]["name"], "v_lights");
+    let dial = format!("{UUID}.encoder-instruments");
+    send(
+        &mut socket,
+        json!({"event":"willAppear","action":dial,"context":"instrument","device":"n3",
+        "payload":{"controller":"Knob","settings":{}}}),
+    )
+    .await;
+    let image = receive(&mut socket, |v| {
+        v["event"] == "setImage" && v["context"] == "instrument"
+    })
+    .await;
+    assert_eq!(image["payload"]["target"], 0);
+    assert!(image["payload"]["image"]
+        .as_str()
+        .unwrap()
+        .starts_with("data:image/png;base64,"));
+    assert_eq!(game.counters().trigger_calls, vec!["v_lights"]);
+    socket.close(None).await.unwrap();
+    assert!(tokio::time::timeout(WAIT, child.wait())
+        .await
+        .unwrap()
+        .unwrap()
+        .success());
+    game.shutdown().await;
+}

@@ -1,0 +1,56 @@
+name: Windows build and checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Build and test complete packages
+        shell: pwsh
+        run: ./Build.ps1
+      - name: Protocol, field and telemetry tests
+        working-directory: upstream
+        shell: pwsh
+        run: |
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p sd-protocol -p sc-field-catalog -p sc-telemetry-client
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p sc-streamdeck --lib
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p sc-streamdeck --test trigger --test holds --test state_toggle --test plugin --test action_list --test disconnect --test absence --test stale --test settings_seam --test pi_globals --test pi_picker --test pi_colour --test pi_icons --test streamdock_roundtrip
+          exit $LASTEXITCODE
+      - name: Watcher offline tests
+        run: node scripts/test-watcher.cjs
+      - uses: actions/checkout@v4
+        with:
+          repository: cig-oss/sc-stardeck-plugin
+          ref: 8e7c47f9f8834e31eb4363d9aff0d7fbd1ffc78b
+          path: build/original-reference
+          persist-credentials: false
+      - name: Compare vendored upstream source
+        run: node scripts/compare-upstream.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrbitDock-Windows-x64
+          if-no-files-found: error
+          path: |
+            dist/OrbitDock-StreamDock.zip
+            dist/store/com.community.orbitdock.sdPlugin

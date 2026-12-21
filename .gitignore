@@ -1,0 +1,7 @@
+node_modules/
+build/
+dist/
+*.log
+reference-sdk/
+upstream/target/
+monitoring/

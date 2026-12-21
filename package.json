@@ -1,0 +1,12 @@
+{
+  "name": "orbitdock-streamdock-port",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unofficial Star Citizen telemetry plugin for MiraBox Stream Dock",
+  "scripts": {
+    "prepare:profiles": "node scripts/prepare-profiles.cjs",
+    "package": "node scripts/package.cjs",
+    "test": "node scripts/audit-assets.cjs && node scripts/smoke-test.cjs"
+  },
+  "devDependencies": { "adm-zip": "0.5.16", "ws": "8.18.3" }
+}
