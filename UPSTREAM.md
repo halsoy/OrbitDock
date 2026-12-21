@@ -5,7 +5,7 @@
 - Vendored source lives in `upstream/`; it is a normal directory, not a nested Git repository or submodule.
 - Community repository: https://github.com/halsoy/OrbitDock
 
-OrbitDock adds a Stream Dock host adapter in `crates/sd-protocol/src/streamdock.rs`, selects it for the community UUID in the executable's entry point and deck task, and normalizes model identification during registration. It translates public action IDs, Knob/Information controllers, instrument image feedback, image/title targets and page numbering. The original Elgato contract remains available to upstream tools and integration tests. No telemetry authentication protections are replaced or bypassed.
+OrbitDock adds a Stream Dock host adapter in `crates/sd-protocol/src/streamdock.rs`, selects it for the published `orbitdock.exe` (or the community UUID used by development tools), and normalizes model identification during registration. Stream Dock supplies a generated runtime registration token, so host selection must not rely on that token equalling the manifest UUID. It translates public action IDs, Knob/Information controllers, instrument image feedback, image/title targets and page numbering. The original Elgato contract remains available to upstream tools and integration tests. No telemetry authentication protections are replaced or bypassed.
 
 Three source profile definitions add 293S, N3 and N1 layouts. The root `scripts/` folder handles native flat-profile conversion, bundle packaging and simulated-host checks. The game-status and product artwork use the original OrbitDock orbit emblem instead of upstream product branding. The protobuf build uses a vendored compiler. The root PowerShell build script includes the MSVC zlib header workaround required by freetype-sys 0.23.
 

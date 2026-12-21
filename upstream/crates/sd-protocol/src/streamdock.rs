@@ -5,6 +5,21 @@ use serde_json::{json, Value};
 pub const UUID: &str = "com.community.orbitdock";
 const ORIGINAL: &str = "com.cloudimperiumgames.stardeck";
 
+/// Stream Dock supplies a generated registration token as `-pluginUUID`.
+/// Identify the published executable independently of that token.
+pub fn is_host(plugin_uuid: &str) -> bool {
+    let executable = std::env::current_exe().unwrap_or_default();
+    is_host_executable(plugin_uuid, &executable.to_string_lossy())
+}
+
+fn is_host_executable(plugin_uuid: &str, executable: &str) -> bool {
+    plugin_uuid == UUID
+        || executable
+            .rsplit(['/', '\\'])
+            .next()
+            .is_some_and(|name| name.eq_ignore_ascii_case("orbitdock.exe"))
+}
+
 fn translate(value: &mut Value, from: &str, to: &str) {
     match value {
         Value::String(s) if s.starts_with(from) => *s = s.replacen(from, to, 1),
@@ -101,6 +116,25 @@ pub fn outbound(command: &Outbound) -> Result<Option<String>, serde_json::Error>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generated_registration_tokens_do_not_disable_the_host_adapter() {
+        for token in [
+            "0123456789ABCDEFGHIJKLMNOPQRSTUV",
+            "another-runtime-token",
+            "",
+        ] {
+            assert!(is_host_executable(
+                token,
+                r"D:\custom path\plugins\orbitdock.exe"
+            ));
+            assert!(is_host_executable(token, "C:/plugins/OrbitDock.EXE"));
+        }
+        assert!(is_host_executable(UUID, "sc-streamdeck.exe"));
+        assert!(!is_host_executable(
+            "another-runtime-token",
+            "sc-streamdeck.exe"
+        ));
+    }
     #[test]
     fn models_do_not_reuse_elgato_types() {
         for (name, kind) in [

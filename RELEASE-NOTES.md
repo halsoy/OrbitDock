@@ -1,4 +1,10 @@
-# OrbitDock v0.1.0-preview.1
+# OrbitDock v0.1.0-preview.2
+
+Fixes the host-selection error found during live-game validation: Stream Dock passes a generated registration token, so OrbitDock now identifies its published executable independently of that token. Previously telemetry could connect while public action IDs were left untranslated and keys stayed at their default states. Existing profiles and game settings do not need to be reset.
+
+Validation for this fix: generated-token protocol test, process-level mock-game action/telemetry round trip, and all prepared pages exercised with generated registration tokens. A read-only diagnostic against a running Alpha 5.0.0 game received vehicle telemetry and produced master-mode and landing-gear updates through a simulated MiraBox host. Actual physical display behavior still needs validation.
+
+## Original preview contents
 
 First public preview of the unofficial Star Citizen telemetry plugin for MiraBox Stream Dock.
 

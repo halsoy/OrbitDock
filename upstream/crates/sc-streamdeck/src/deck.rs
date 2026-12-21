@@ -85,7 +85,7 @@ pub fn spawn_writer(
 }
 
 /// Keeps the original Elgato host contract available to upstream tools and integration tests.
-/// The published MiraBox bundle selects the Stream Dock boundary with its public plugin UUID.
+/// The published orbitdock.exe selects the host independently of its registration token.
 pub fn spawn_writer_for_host(
     mut sink: DeckSink,
     mut events: UnboundedReceiver<Outbound>,
@@ -158,6 +158,7 @@ fn look_up(root: Option<PathBuf>, known: Option<(PathBuf, SystemTime)>) -> Looku
 
 pub struct Plugin {
     args: PluginArgs,
+    streamdock: bool,
     deck: DeckHandle,
     keys: HashMap<String, KeyInstance>,
     game: GameSupervisor,
@@ -224,6 +225,7 @@ impl Plugin {
         Self {
             frames: game.frame_receiver(),
             game,
+            streamdock: sd_protocol::streamdock::is_host(&args.plugin_uuid),
             args,
             deck,
             keys: HashMap::new(),
@@ -555,7 +557,7 @@ impl Plugin {
     }
 
     fn on_event(&mut self, raw: &str) {
-        let decoded = if self.args.plugin_uuid == sd_protocol::streamdock::UUID {
+        let decoded = if self.streamdock {
             sd_protocol::streamdock::inbound(raw)
         } else {
             serde_json::from_str::<Inbound>(raw)

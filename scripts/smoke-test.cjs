@@ -31,6 +31,7 @@ for(const m of models)for(const page of m.pages){
 console.log('Package structure, action icons, inspector and 21 native profile pages: PASS');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function runModel(model,pageIndex=0,auditAllTypes=false){
+  const registrationToken=require('node:crypto').randomBytes(16).toString('hex').toUpperCase();
   const server=new WebSocketServer({host:'127.0.0.1',port:0});
   await new Promise(r=>server.once('listening',r));
   const messages=[],contexts=[],preview=path.join(root,'build/previews');fs.mkdirSync(preview,{recursive:true});
@@ -45,9 +46,10 @@ async function runModel(model,pageIndex=0,auditAllTypes=false){
       if(m.event==='getGlobalSettings')ws.send(JSON.stringify({event:'didReceiveGlobalSettings',payload:{settings:{demo_mode:'data',log_level:'debug',auto_profile_switch:false,auto_profile_switch_prompted:true,key_intro_enabled:false}}}));
     });});
     const device={id:'test-device',name:model.name.replace('OrbitDock','Stream Dock')+' E',type:0,size:{columns:0,rows:0}};
-    child=spawn(path.join(bundle,'orbitdock.exe'),['-port',String(server.address().port),'-pluginUUID',manifest.UUID,'-registerEvent','registerPlugin','-info',JSON.stringify({application:{platform:'windows',version:'3.10.198.0201',language:'en'},devices:[device]})],{cwd:bundle,windowsHide:true,env:{...process.env,SC_STREAMDECK_LOG:'debug'}});
+    child=spawn(path.join(bundle,'orbitdock.exe'),['-port',String(server.address().port),'-pluginUUID',registrationToken,'-registerEvent','registerPlugin','-info',JSON.stringify({application:{platform:'windows',version:'3.10.198.0201',language:'en'},devices:[device]})],{cwd:bundle,windowsHide:true,env:{...process.env,SC_STREAMDECK_LOG:'debug'}});
     child.on('error',e=>{stderr+=e.message});child.stderr.on('data',d=>{stderr+=d});
-    await waitFor(m=>m.event==='registerPlugin'&&m.uuid===manifest.UUID,'registration');
+    await waitFor(m=>m.event==='registerPlugin'&&m.uuid===registrationToken,'registration');
+    await waitFor(m=>m.event==='getGlobalSettings'&&m.context===registrationToken,'global settings use runtime registration token');
     const send=o=>socket.send(JSON.stringify(o));
     const profile=JSON.parse(fs.readFileSync(path.join(root,'dist/profiles',model.name,model.pages[pageIndex],'manifest.json')));
     for(const [pos,a] of Object.entries(profile.Actions)){

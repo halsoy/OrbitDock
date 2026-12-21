@@ -8,7 +8,7 @@ const write=(p,v)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileS
 const replace=s=>s.replaceAll(OLD,UUID).replaceAll('StarDeck','OrbitDock');
 const manifest=JSON.parse(replace(fs.readFileSync(path.join(source,'manifest.json'),'utf8')));
 manifest.Name=manifest.Category='OrbitDock'; manifest.Author='Community port; original engine by Cloud Imperium Games';
-manifest.Version='0.1.0.0'; manifest.Software.MinimumVersion='3.10';
+manifest.Version='0.1.0.1'; manifest.Software.MinimumVersion='3.10';
 manifest.Description='Unofficial, independent Star Citizen telemetry and controls for MiraBox Stream Dock. Neither endorsed nor supported by RSI or CIG.';
 manifest.CodePath=manifest.CodePathWin='orbitdock.exe';
 delete manifest.Profiles; // Stream Dock profiles are installed separately in its native flat format.

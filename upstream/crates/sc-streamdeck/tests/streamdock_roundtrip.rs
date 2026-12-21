@@ -9,6 +9,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{tungstenite::Message, WebSocketStream};
 
 const UUID: &str = sd_protocol::streamdock::UUID;
+const REGISTRATION_TOKEN: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
 const WAIT: Duration = Duration::from_secs(10);
 
 async fn send(socket: &mut WebSocketStream<TcpStream>, value: Value) {
@@ -47,12 +48,17 @@ async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_
     let port = listener.local_addr().unwrap().port();
     let bundle = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../com.cloudimperiumgames.stardeck.sdPlugin");
-    let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_sc-streamdeck"))
+    let executable_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../target/roundtrip-{}", std::process::id()));
+    std::fs::create_dir_all(&executable_dir).unwrap();
+    let executable = executable_dir.join("orbitdock.exe");
+    std::fs::copy(env!("CARGO_BIN_EXE_sc-streamdeck"), &executable).unwrap();
+    let mut child = tokio::process::Command::new(&executable)
         .args([
             "-port",
             &port.to_string(),
             "-pluginUUID",
-            UUID,
+            REGISTRATION_TOKEN,
             "-registerEvent",
             "registerPlugin",
             "-info",
@@ -71,7 +77,7 @@ async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_
         .unwrap();
     let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
     let registration = receive(&mut socket, |v| v["event"] == "registerPlugin").await;
-    assert_eq!(registration["uuid"], UUID);
+    assert_eq!(registration["uuid"], REGISTRATION_TOKEN);
     receive(&mut socket, |v| v["event"] == "getGlobalSettings").await;
     send(
         &mut socket,
@@ -134,4 +140,5 @@ async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_
         .unwrap()
         .success());
     game.shutdown().await;
+    std::fs::remove_dir_all(executable_dir).unwrap();
 }

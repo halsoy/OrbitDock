@@ -19,7 +19,7 @@ async fn main() -> anyhow::Result<()> {
         sink,
         queue,
         render_rx,
-        args.plugin_uuid == sd_protocol::streamdock::UUID,
+        sd_protocol::streamdock::is_host(&args.plugin_uuid),
     );
     let logger = Arc::new(Logger::new(out.clone()));
     let deck = DeckHandle::new(out, Arc::clone(&logger));

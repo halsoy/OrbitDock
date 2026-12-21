@@ -20,6 +20,8 @@ The artwork count includes product/action icons, state variants, warning frames 
 
 ## Functions retained
 
+Live diagnosis on 21 December confirmed that the installed Alpha 5.0.0 game serves vehicle telemetry and master mode through the preserved CIG schema. It also exposed a host-selection bug: Stream Dock uses a generated runtime registration token rather than the manifest UUID. Preview 2 identifies the published `orbitdock.exe` independently of that token. The packaged-host checks and process-level mock-game round trip now use a generated token to cover this real launch behavior. Physical display validation remains pending.
+
 All 22 types are registered and exercised in the packaged executable: Trigger Action, State Toggle, Gauge, Annunciator, Game, Boost, Master Mode, Operator Mode, Quantum Drive, Navigation, Mission, Flight Instrument, Pilot, Ship Status, Profile Navigation, and the seven knob types (Master Mode, Flight Instruments, Ship, Navigation, Mission, Pilot and Game).
 
 | Feature | Software status | Remaining limit |
