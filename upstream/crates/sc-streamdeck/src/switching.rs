@@ -26,6 +26,9 @@ impl PageChoice {
             "none" => Some(PageChoice::DontSwitch),
             "same" if has_fallback => Some(PageChoice::Same),
             "same" => None,
+            name if name.starts_with("page:") => {
+                manual_page(name).map(|_| PageChoice::Page(name.to_owned()))
+            }
             name => Some(PageChoice::Page(name.to_owned())),
         }
     }
@@ -54,6 +57,16 @@ impl PageChoice {
             PageChoice::DontSwitch => "don't switch".to_owned(),
         }
     }
+}
+
+/// Explicit assignments use the same one-based page numbers shown in Stream Dock.
+/// The supervisor and Elgato protocol remain zero-based internally.
+pub fn manual_page(name: &str) -> Option<u8> {
+    name.strip_prefix("page:")?
+        .parse::<u8>()
+        .ok()
+        .filter(|page| (1..=99).contains(page))
+        .map(|page| page - 1)
 }
 
 /// How a page the player opens is treated.

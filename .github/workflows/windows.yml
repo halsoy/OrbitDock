@@ -41,6 +41,8 @@ jobs:
         run: node scripts/test-watcher.cjs
       - name: Installer isolation and Windows PowerShell launcher tests
         run: node scripts/test-installer.cjs
+      - name: Manual page assignment inspector tests
+        run: node scripts/test-page-assignments.cjs
       - uses: actions/checkout@v4
         with:
           repository: cig-oss/sc-stardeck-plugin

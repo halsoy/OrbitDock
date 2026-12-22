@@ -2,7 +2,7 @@
 
 Compared on 21 December 2026 against a freshly cloned `cig-oss/sc-stardeck-plugin` default branch at `8e7c47f9f8834e31eb4363d9aff0d7fbd1ffc78b`. It matches the vendored source baseline.
 
-All **681 original tracked files** are retained: **664 unchanged**, with **17 intentional modifications** for the host adapter, build dependencies, added device declarations/inspector names, community branding and one integration-test timing assertion. OrbitDock's additional files are recorded in the repository history and `UPSTREAM.md`. The field catalogue, action/asset tables, telemetry implementation, rendering implementation and original profile definitions are preserved.
+All **681 original tracked files** are retained: **662 unchanged**, with **19 intentional modifications** for the host adapter, build dependencies, added device declarations/inspector names, community branding and one integration-test timing assertion. OrbitDock's additional files are recorded in the repository history and `UPSTREAM.md`. The field catalogue, action/asset tables, telemetry implementation, rendering implementation and original profile definitions are preserved.
 
 ## Inventory checked
 
@@ -41,6 +41,10 @@ All 22 types are registered and exercised in the packaged executable: Trigger Ac
 | Multiple attached devices | Original shared-process registry preserved; separate model profiles | Simultaneous physical-device validation |
 | Keyboard shortcuts | Original Windows implementation retained | Focus, permissions and actual game input handling |
 | Demo mode and offline operation | Packaged executable tested in demo and after transition to offline | No substitute for a live-game test |
+
+## Automatic page assignments
+
+Preview 4 offers explicit Page 1 through Page 99 assignments and labels bundled presets with their default numbers. Targets remain inside the corresponding OrbitDock scene. It bundles native profile exports and registers their exact names with the host; switching requires Stream Dock 3.10.206 or newer. A process-level mock-game test covers on foot → page 3, pilot seat → page 1, and on foot → manually assigned page 5 on a generated-token 293SV3 connection. Inspector tests cover saving/reopening and switching back to defaults. Installer tests cover preserving edited layouts in the native exports and detecting existing 293SV3 bindings. Physical switching remains to be validated on each host/firmware combination.
 
 ## Host differences and intentional exclusions
 

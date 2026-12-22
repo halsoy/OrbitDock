@@ -10,6 +10,13 @@ const catalogue={window:{}};vm.runInNewContext(fs.readFileSync(path.join(bundle,
 const imagePath=s=>path.join(bundle,s.endsWith('.png')?s:s+'.png');
 assert.equal(manifest.Actions.length,22);
 assert.equal(manifest.CodePath,'orbitdock.exe');
+assert.equal(manifest.Profiles.length,3,'Register all three native profiles with the host');
+for(const registration of manifest.Profiles){
+  const native=new Zip(path.join(bundle,registration.Name));
+  const first=JSON.parse(native.readAsText('manifest.json'));
+  assert.equal(first.Pages.Pages.length,7);
+  for(const id of first.Pages.Pages.slice(1))assert(native.getEntry('profiles/'+id+'/manifest.json'));
+}
 const installerName=manifest.UUID+'.sdPlugin';
 const installer=new Zip(path.join(root,'dist/store',installerName));
 const completeInstaller=new Zip(path.join(root,'dist/OrbitDock-StreamDock.zip'));
@@ -85,7 +92,7 @@ async function runModel(model,pageIndex=0,auditAllTypes=false){
     send({event:'keyDown',action:nav.a.UUID,context:nav.context,device:device.id,payload:{settings:nav.a.Settings}});
     send({event:'keyUp',action:nav.a.UUID,context:nav.context,device:device.id,payload:{settings:nav.a.Settings}});
     const switched=await waitFor(m=>m.event==='switchToProfile','navigation');
-    assert.equal(switched.payload.profile,model.name);assert.equal(switched.payload.page,nav.a.Settings.nav_page);
+    assert.equal(switched.payload.profile,model.name+'.streamDockProfile');assert.equal(switched.payload.page,nav.a.Settings.nav_page);
     for(const k of contexts.filter(x=>x.a.Controller==='Knob')){
       for(const [event,extra]of [['dialRotate',{ticks:1}],['dialRotate',{ticks:-1}],['dialDown',{}],['dialUp',{}]])send({event,action:k.a.UUID,context:k.context,device:device.id,payload:{controller:'Knob',settings:k.a.Settings,...extra}});
     }

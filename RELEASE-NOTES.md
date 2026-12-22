@@ -1,4 +1,12 @@
-# OrbitDock v0.1.0-preview.3
+# OrbitDock v0.1.0-preview.4
+
+Adds explicit numbered page assignments for automatic context switching, with clear bundled default numbers beside the named presets. For example, On foot can target page 5 while Pilot seat targets page 1. Native OrbitDock profiles are now bundled and registered under the exact names sent in switch requests. Switching requires Stream Dock 3.10.206 or newer. Assignments operate within the OrbitDock scene for each enabled dock.
+
+The installer preserves existing customized OrbitDock layouts and builds native exports from those layouts; use `-ReplaceProfiles` only to reset them. Existing 293-family profiles are inspected to detect 293SV3 bindings. Missing or ambiguous destinations still stop with an actionable error.
+
+Validation includes inspector save/reload tests, runtime rule tests, native export/registration checks, isolated installer preservation tests, and process-level telemetry-driven foot/pilot transitions with a generated registration token and a 293SV3 model. Physical switching still needs confirmation on supported host versions.
+
+## Preview 3 installer improvements (included)
 
 Adds a double-click `Install.cmd` launcher with a persistent result window and `OrbitDock-install.log`. Installation detects and validates existing Stream Dock data folders, rejects ambiguous/missing destinations instead of creating an assumed path, checks that Stream Dock is closed, and validates profile inputs before copying. A read-only `-Diagnose` mode reports whether the plugin and profiles are present. This improves diagnosis of installs that previously appeared to close without installing; a specific failure still requires its installer output to confirm the cause.
 

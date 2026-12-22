@@ -5,6 +5,8 @@ const baseline=JSON.parse(fs.readFileSync(path.join(root,'upstream.json'),'utf8'
 assert.equal(commit,baseline,'Upstream has advanced; review new upstream changes before relying on this comparison');
 const files=cp.execFileSync('git',['ls-files','-z'],{cwd:reference}).toString().split('\0').filter(Boolean);
 const allowed=new Set(['crates/sc-streamdeck/tests/plugin.rs','com.cloudimperiumgames.stardeck.sdPlugin/propertyinspector/pi.js','Cargo.lock','com.cloudimperiumgames.stardeck.sdPlugin/imgs/category.png','com.cloudimperiumgames.stardeck.sdPlugin/imgs/category@2x.png','com.cloudimperiumgames.stardeck.sdPlugin/imgs/plugin.png','com.cloudimperiumgames.stardeck.sdPlugin/imgs/plugin@2x.png','crates/sc-streamdeck/src/deck.rs','crates/sc-streamdeck/src/main.rs','crates/sc-streamdeck/src/keys/game/key.rs','crates/sc-telemetry-proto/Cargo.toml','crates/sc-telemetry-proto/build.rs','crates/sd-protocol/src/conn.rs','crates/sd-protocol/src/lib.rs','profiles.toml','xtask/src/brand_art.rs','xtask/src/action_icons.rs']);
+allowed.add('crates/sc-streamdeck/src/profiles.rs');
+allowed.add('crates/sc-streamdeck/src/switching.rs');
 const changed=[],missing=[],unexpected=[];
 for(const file of files){const dst=path.join(vendored,file);if(!fs.existsSync(dst)){missing.push(file);continue;}
  let a=fs.readFileSync(path.join(reference,file)),b=fs.readFileSync(dst);

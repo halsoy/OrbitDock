@@ -8,7 +8,7 @@ const write=(p,v)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileS
 const replace=s=>s.replaceAll(OLD,UUID).replaceAll('StarDeck','OrbitDock');
 const manifest=JSON.parse(replace(fs.readFileSync(path.join(source,'manifest.json'),'utf8')));
 manifest.Name=manifest.Category='OrbitDock'; manifest.Author='Community port; original engine by Cloud Imperium Games';
-manifest.Version='0.1.0.2'; manifest.Software.MinimumVersion='3.10';
+manifest.Version='0.1.0.3'; manifest.Software.MinimumVersion='3.10';
 manifest.Description='Unofficial, independent Star Citizen telemetry and controls for MiraBox Stream Dock. Neither endorsed nor supported by RSI or CIG.';
 manifest.CodePath=manifest.CodePathWin='orbitdock.exe';
 delete manifest.Profiles; // Stream Dock profiles are installed separately in its native flat format.
@@ -26,6 +26,9 @@ function rewriteText(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true}
   else if(/\.(js|html|json|css)$/.test(e.name))write(p,replace(fs.readFileSync(p,'utf8')));
 }}
 rewriteText(path.join(bundle,'propertyinspector'));
+fs.copyFileSync(path.join(root,'ui/streamdock-pages.js'),path.join(bundle,'propertyinspector/streamdock-pages.js'));
+const inspectorFile=path.join(bundle,'propertyinspector/pi.html');
+write(inspectorFile,fs.readFileSync(inspectorFile,'utf8').replace('</body>','<script src="streamdock-pages.js"></script>\n</body>'));
 write(path.join(bundle,'manifest.json'),manifest);
 const binary=path.join(root,'upstream/target/release/sc-streamdeck.exe');
 if(!fs.existsSync(binary))throw Error('Build the release binary first (Build.ps1).');
@@ -45,6 +48,7 @@ const models=[
   {name:'OrbitDock N1',device:'MBox-N1E',knobs:['1,5']},
 ];
 const index=[];
+manifest.Profiles=[];
 for(const model of models){
   const z=new Zip(path.join(source,'profiles',model.name+'.streamDeckProfile'));
   const entry=z.getEntries().find(e=>/^[^/]+\/manifest.json$/.test(e.entryName));
@@ -67,7 +71,15 @@ for(const model of models){
     for(const e of z.getEntries())if(e.entryName.startsWith(p)&&!e.isDirectory&&!e.entryName.endsWith('manifest.json'))write(path.join(dst,e.entryName.slice(p.length)),e.getData());
   });
   index.push({...model,pages:ids});
+  // Native Stream Dock export format: first page at root, remaining pages under profiles/.
+  const nativeProfile=new Zip();
+  nativeProfile.addLocalFolder(path.join(profileRoot,ids[0]));
+  for(const id of ids.slice(1))nativeProfile.addLocalFolder(path.join(profileRoot,id),'profiles/'+id);
+  const nativeName=model.name+'.streamDockProfile';
+  nativeProfile.writeZip(path.join(bundle,nativeName));
+  manifest.Profiles.push({Name:nativeName,DeviceType:model.name.endsWith('N3')?303:model.name.endsWith('N1')?301:293,ReadOnly:false,DontAutoSwitchWhenInstalled:true});
 }
+write(path.join(bundle,'manifest.json'),manifest);
 write(path.join(dist,'profiles/index.json'),index);
 for(const name of ['Install.ps1','Install.cmd'])fs.copyFileSync(path.join(root,name),path.join(dist,name));
 fs.copyFileSync(path.join(root,'README.md'),path.join(dist,'README.md'));

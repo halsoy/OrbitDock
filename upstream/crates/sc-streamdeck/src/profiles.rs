@@ -63,6 +63,9 @@ fn profile_of(
 /// Page names match without regard to case or surrounding space.
 fn index_of(profile: &DeckProfile, page: &str) -> Option<u8> {
     let wanted = page.trim();
+    if let Some(page) = crate::switching::manual_page(wanted) {
+        return Some(page);
+    }
     profile
         .pages
         .iter()
@@ -798,6 +801,36 @@ mod tests {
 
     fn walk(supervisor: &mut ProfileSupervisor, contexts: &[GameContext]) -> Vec<Target> {
         targets(&observe_all(supervisor, contexts))
+    }
+
+    #[test]
+    fn manual_page_assignments_switch_on_foot_to_five_and_pilot_back_to_one() {
+        let mut supervisor = armed();
+        supervisor.set_rules(SwitchRules {
+            pilot: PageChoice::Page("page:1".into()),
+            on_foot: PageChoice::Page("page:5".into()),
+            ..SwitchRules::default()
+        });
+        assert_eq!(
+            walk(&mut supervisor, &[walking(), flying()]),
+            vec![("StarDeck Full", 4), FLIGHT]
+        );
+    }
+
+    #[test]
+    fn manual_assignment_can_target_an_added_page_beyond_the_bundled_layout() {
+        let mut supervisor = armed();
+        supervisor.set_rules(SwitchRules {
+            on_foot: PageChoice::Page("page:12".into()),
+            ..SwitchRules::default()
+        });
+        assert_eq!(
+            walk(&mut supervisor, &[walking()]),
+            vec![("StarDeck Full", 11)]
+        );
+        for invalid in ["page:0", "page:100", "page:-1", "page:abc"] {
+            assert!(PageChoice::parse(invalid, false).is_none());
+        }
     }
 
     fn turn(supervisor: &mut ProfileSupervisor, device: &str, to: NavTarget) -> Option<Switch> {

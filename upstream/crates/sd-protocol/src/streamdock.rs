@@ -104,8 +104,14 @@ pub fn outbound(command: &Outbound) -> Result<Option<String>, serde_json::Error>
                 value["payload"]["page"] = json!(page + 1);
             }
             if let Some(profile) = value["payload"]["profile"].as_str() {
-                value["payload"]["profile"] =
-                    json!(profile.strip_prefix("profiles/").unwrap_or(profile));
+                let profile = profile.strip_prefix("profiles/").unwrap_or(profile);
+                // Must exactly match Profiles[].Name in the MiraBox manifest.
+                value["payload"]["profile"] = json!(match profile {
+                    "OrbitDock 293S" | "OrbitDock N3" | "OrbitDock N1" => {
+                        format!("{profile}.streamDockProfile")
+                    }
+                    _ => profile.to_owned(),
+                });
             }
         }
         _ => {}
@@ -174,7 +180,7 @@ mod tests {
         };
         let v: Value = serde_json::from_str(&outbound(&cmd).unwrap().unwrap()).unwrap();
         assert_eq!(v["payload"]["page"], 1);
-        assert_eq!(v["payload"]["profile"], "OrbitDock N3");
+        assert_eq!(v["payload"]["profile"], "OrbitDock N3.streamDockProfile");
         assert_eq!(v["context"], UUID);
     }
 }

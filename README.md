@@ -21,7 +21,17 @@ The installer checks existing app-data directories rather than assuming a destin
 
 `dist/store/com.community.orbitdock.sdPlugin` is also a plugin installation archive. The PowerShell installer adds the prepared native profiles as well, so use it for the complete setup. Keep the whole `dist` folder together when moving it to another PC. No Rust, Node.js or protobuf compiler is needed to run the built plugin.
 
-The default profile bindings match the screenshot's **293S, N3 E, N1 E**. For non-E N3/N1 use `-N3DeviceUUID 'MBox-N3 ' -N1DeviceUUID 'MBox-N1'` with the installer. Some host versions omit the trailing space on N3's family ID; set `-N3DeviceUUID 'MBox-N3E'` if the profile does not appear. 293SV3 can use `-Device293UUID 'StreamDock[293SV3]'`.
+The default profile bindings are **293S, N3 E, N1 E**. The installer detects an existing 293-family binding, including **293SV3**, from the app's profiles. If several 293 families exist, select one explicitly with `-Device293UUID 'StreamDock[293SV3]'`. For non-E N3/N1 use `-N3DeviceUUID 'MBox-N3 ' -N1DeviceUUID 'MBox-N1'` with the installer. Some host versions omit the trailing space on N3's family ID; set `-N3DeviceUUID 'MBox-N3E'` if the profile does not appear.
+
+## Automatic page assignments
+
+Page switching requires **Stream Dock 3.10.206 or newer**. Earlier versions can display telemetry and send game actions but ignore the page-switch command. The plugin registers three native OrbitDock scenes with the host. After installing, use the appropriate **OrbitDock 293S**, **OrbitDock N3**, or **OrbitDock N1** scene. If Stream Dock asks to import the bundled scene, accept it.
+
+Select an OrbitDock button, expand **Global Plugin Settings**, enable **Auto switch** and the desired decks, then choose the page for each situation. Each row offers the bundled named preset and explicit **Page 1 (manual)** through **Page 99 (manual)** choices. For example, set **On foot → Page 5 (manual)** and **Pilot seat → Page 1 (manual)**. Numbers are the same one-based numbers shown beneath the deck in the app. Create the destination pages first; an out-of-range page may make the host return to its default page. The numbers apply inside the corresponding OrbitDock scene, not arbitrary unrelated scenes, and apply across enabled docks. Ground vehicles use the pilot/crew rules rather than a separate ground-vehicle assignment.
+
+Bundled defaults are **1 Flight/PILOT, 2 Ship/SHIP, 3 On Foot/SELF, 4 Social/SOCIAL, 5 Mining/MINE, 6 Salvage/SALV, 7 Scanning/SCAN**. EVA follows the On foot assignment; the gunner rule falls back to the crew page on these compact layouts. Use **Don't switch** to disable a situation or the **Same as…** choices to follow another row. Settings save automatically.
+
+Upgrades preserve existing OrbitDock pages and button settings, including reordered or added pages. The registered native export is rebuilt from that preserved layout. `Install.cmd -ReplaceProfiles` explicitly restores the bundled page content; use it only if you want to reset your layouts. Physical automatic switching still needs confirmation for each app/firmware combination.
 
 ## Connect to the game
 

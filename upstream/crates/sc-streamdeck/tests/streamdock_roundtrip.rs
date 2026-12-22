@@ -3,7 +3,10 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use sc_telemetry_mock::MockServer;
-use sc_telemetry_proto::v1::TriggerGameActionStatus;
+use sc_telemetry_proto::v1::{
+    ActorCrewRole, ActorFrame, ActorLocomotionState, ActorState, FrameHeader, GameFrame, GameState,
+    TelemetryStreamResponse, TriggerGameActionStatus,
+};
 use serde_json::{json, Value};
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{tungstenite::Message, WebSocketStream};
@@ -164,6 +167,83 @@ async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_
     assert_eq!(
         game.counters().trigger_calls,
         vec!["v_lights", "v_toggle_all_doors"]
+    );
+
+    // Exercise automatic foot -> pilot -> foot transitions on a 293SV3.
+    // The final foot transition uses a manual page-five override.
+    send(&mut socket, json!({"event":"deviceDidConnect","device":"293sv3","deviceInfo":{"name":"293SV3_133D","type":0,"size":{"columns":5,"rows":3}}})).await;
+    game.reconfigure(|behaviour| {
+        behaviour.passphrase = Some("page-switch-test".into());
+        behaviour.interval = Duration::from_millis(40);
+        behaviour.after_frames = sc_telemetry_mock::AfterFrames::Freeze;
+        behaviour.frames = (0..120)
+            .map(|index| {
+                let seated = (40..80).contains(&index);
+                TelemetryStreamResponse {
+                    header: Some(FrameHeader {
+                        sequence: index + 1,
+                        ..FrameHeader::default()
+                    }),
+                    game: Some(GameFrame {
+                        state: GameState::InGame as i32,
+                        ..GameFrame::default()
+                    }),
+                    actor: Some(ActorFrame {
+                        state: Some(ActorState {
+                            locomotion: if seated {
+                                ActorLocomotionState::Seated
+                            } else {
+                                ActorLocomotionState::OnFoot
+                            } as i32,
+                            crew_role: if seated {
+                                ActorCrewRole::Pilot
+                            } else {
+                                ActorCrewRole::Unspecified
+                            } as i32,
+                            ..ActorState::default()
+                        }),
+                        ..ActorFrame::default()
+                    }),
+                    ..TelemetryStreamResponse::default()
+                }
+            })
+            .collect();
+    });
+    let mut globals = json!({"host":"127.0.0.1","port":game.addr().port(),"passphrase":"page-switch-test",
+        "passphrase_from_game":false,"auto_profile_switch":true,"auto_profile_switch_prompted":true,
+        "profile_on_launch":false,"profile_switch_delay":0,"profile_altitude_delay":0,"key_intro":"off"});
+    send(
+        &mut socket,
+        json!({"event":"didReceiveGlobalSettings","payload":{"settings":globals}}),
+    )
+    .await;
+    let foot = receive(&mut socket, |v| {
+        v["event"] == "switchToProfile" && v["device"] == "293sv3" && v["payload"]["page"] == 3
+    })
+    .await;
+    assert_eq!(foot["context"], REGISTRATION_TOKEN);
+    assert_eq!(
+        foot["payload"]["profile"],
+        "OrbitDock 293S.streamDockProfile"
+    );
+    receive(&mut socket, |v| {
+        v["event"] == "switchToProfile" && v["device"] == "293sv3" && v["payload"]["page"] == 1
+    })
+    .await;
+    globals["profile_on_foot_page"] = json!("page:5");
+    send(
+        &mut socket,
+        json!({"event":"didReceiveGlobalSettings","payload":{"settings":globals}}),
+    )
+    .await;
+    receive(&mut socket, |v| {
+        v["event"] == "switchToProfile" && v["device"] == "293sv3" && v["payload"]["page"] == 5
+    })
+    .await;
+    assert_eq!(
+        game.counters().trigger_calls,
+        vec!["v_lights", "v_toggle_all_doors"],
+        "page switching sends no extra game actions"
     );
     socket.close(None).await.unwrap();
     assert!(tokio::time::timeout(WAIT, child.wait())

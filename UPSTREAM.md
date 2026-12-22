@@ -1,5 +1,7 @@
 # Upstream source and OrbitDock changes
 
+Preview 4 adds manual numbered page assignments in `switching.rs`/`profiles.rs` and a packaged inspector extension in `ui/streamdock-pages.js`. It bundles and registers native Stream Dock profile exports and sends their exact registered filenames. The installer preserves customized scenes and regenerates their exports for host registration. The generated-token process test covers foot/pilot context transitions and a manual page-five assignment on a 293SV3.
+
 - Source: https://github.com/cig-oss/sc-stardeck-plugin
 - Vendored baseline: `8e7c47f9f8834e31eb4363d9aff0d7fbd1ffc78b` (upstream v1.0.1).
 - Vendored source lives in `upstream/`; it is a normal directory, not a nested Git repository or submodule.

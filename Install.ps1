@@ -2,8 +2,9 @@ param(
     [string]$StreamDockRoot,
     [string]$N3DeviceUUID = 'MBox-N3E ',
     [string]$N1DeviceUUID = 'MBox-N1E',
-    [string]$Device293UUID = 'StreamDock[293S]',
-    [switch]$Diagnose
+    [string]$Device293UUID,
+    [switch]$Diagnose,
+    [switch]$ReplaceProfiles
 )
 $ErrorActionPreference = 'Stop'
 
@@ -66,6 +67,29 @@ if (!(Test-Path (Join-Path $taskPluginSource 'orbitdock.exe'))) { throw 'Downloa
 if (Get-Process -Name StreamDock,orbitdock -ErrorAction SilentlyContinue) { throw 'Fully exit Stream Dock from its system-tray icon before installing/updating OrbitDock, then run Install.cmd again.' }
 # Validate every source page and destination collision before modifying an installation.
 $taskModels = Get-Content -LiteralPath (Join-Path $taskSource 'profiles/index.json') -Raw | ConvertFrom-Json
+$taskExistingProfiles = @(Get-ChildItem -LiteralPath (Join-Path $StreamDockRoot 'profiles') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+    $taskFile = Join-Path $_.FullName 'manifest.json'
+    if (Test-Path -LiteralPath $taskFile) {
+        try { [pscustomobject]@{ Folder=$_.FullName; Manifest=(Get-Content -LiteralPath $taskFile -Raw | ConvertFrom-Json) } } catch { }
+    }
+})
+if (!$Device293UUID) {
+    $taskPreserved293 = $taskExistingProfiles | Where-Object { $_.Manifest.Name -eq 'OrbitDock 293S' -and $_.Manifest.DeviceUUID -like 'StreamDock[[]293*' } | Select-Object -First 1
+    if (!$ReplaceProfiles -and $taskPreserved293) {
+        $Device293UUID = $taskPreserved293.Manifest.DeviceUUID
+    }
+}
+if (!$Device293UUID) {
+    $taskFamilies = @($taskExistingProfiles | Where-Object { $_.Manifest.Name -notlike 'OrbitDock *' } | ForEach-Object { $_.Manifest.DeviceUUID } |
+        Where-Object { $_ -like 'StreamDock[[]293*' } | Sort-Object -Unique)
+    if (!$taskFamilies.Count) {
+        $taskFamilies = @($taskExistingProfiles | ForEach-Object { $_.Manifest.DeviceUUID } |
+            Where-Object { $_ -like 'StreamDock[[]293*' } | Sort-Object -Unique)
+    }
+    if ($taskFamilies.Count -gt 1) { throw 'Several 293 device families exist. Choose the target family with -Device293UUID. No files have been copied.' }
+    $Device293UUID = if ($taskFamilies.Count -eq 1) { $taskFamilies[0] } else { 'StreamDock[293S]' }
+}
+Write-Host "293 profile device family: $Device293UUID"
 foreach ($taskModel in $taskModels) {
     foreach ($taskPage in $taskModel.pages) {
         $null = Get-Content -LiteralPath (Join-Path $taskSource "profiles/$($taskModel.name)/$taskPage/manifest.json") -Raw | ConvertFrom-Json
@@ -80,6 +104,10 @@ New-Item -ItemType Directory -Path $taskPluginTarget -Force | Out-Null
 Get-ChildItem -LiteralPath $taskPluginSource | Where-Object Name -NE manifest.json | Copy-Item -Destination $taskPluginTarget -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $taskPluginSource 'manifest.json') -Destination $taskPluginTarget -Force
 foreach ($taskModel in $taskModels) {
+    if (!$ReplaceProfiles -and ($taskExistingProfiles | Where-Object { $_.Manifest.Name -eq $taskModel.name })) {
+        Write-Host "Kept existing $($taskModel.name) pages and button settings. Use -ReplaceProfiles only to reset to bundled layouts."
+        continue
+    }
     $taskUUID = switch ($taskModel.name) { 'OrbitDock N3' { $N3DeviceUUID } 'OrbitDock N1' { $N1DeviceUUID } default { $Device293UUID } }
     foreach ($taskPage in $taskModel.pages) {
         $taskPageSource = Join-Path $taskSource "profiles/$($taskModel.name)/$taskPage"
@@ -97,6 +125,61 @@ foreach ($taskModel in $taskModels) {
         [IO.File]::WriteAllText($taskExisting, ($taskManifest | ConvertTo-Json -Depth 100), [Text.UTF8Encoding]::new($false))
     }
 }
+
+# Register native exports using the installed layout, including user-added/reordered pages.
+# Stream Dock can then import/register the same layout instead of restoring bundled defaults.
+if (Test-Path -LiteralPath (Join-Path $taskPluginTarget 'OrbitDock N1.streamDockProfile')) {
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    foreach ($taskModel in $taskModels) {
+        $taskFirst = Get-ChildItem -LiteralPath (Join-Path $StreamDockRoot 'profiles') -Directory | ForEach-Object {
+            $taskFile = Join-Path $_.FullName 'manifest.json'
+            if (Test-Path -LiteralPath $taskFile) {
+                try { $taskData = Get-Content -LiteralPath $taskFile -Raw | ConvertFrom-Json; if ($taskData.Name -eq $taskModel.name) { [pscustomobject]@{ Folder=$_.FullName; Manifest=$taskData } } } catch { }
+            }
+        } | Select-Object -First 1
+        if (!$taskFirst) { continue }
+        $taskPageIds = @($taskFirst.Manifest.Pages.Pages)
+        if (!$taskPageIds.Count) { continue }
+        $taskPageLocations = @{}
+        foreach ($taskId in $taskPageIds) {
+            if ($taskId -notmatch '^[A-Za-z0-9_-]+\.sdProfile$') { throw "Invalid page identifier in $($taskModel.name)." }
+            $taskPageFolder = Join-Path $taskFirst.Folder "profiles/$taskId"
+            if (!(Test-Path -LiteralPath (Join-Path $taskPageFolder 'manifest.json'))) { $taskPageFolder = Join-Path $StreamDockRoot "profiles/$taskId" }
+            if (!(Test-Path -LiteralPath (Join-Path $taskPageFolder 'manifest.json'))) {
+                throw "Invalid or missing page in $($taskModel.name). Existing pages were preserved, but native export registration failed."
+            }
+            $taskPageLocations[$taskId] = $taskPageFolder
+        }
+        $taskTempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+        $taskStage = Join-Path $taskTempBase ('OrbitDock-profile-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $taskStage -Force | Out-Null
+        try {
+            $taskIndex = 0
+            foreach ($taskId in $taskPageIds) {
+                $taskDestination = if ($taskIndex -eq 0) { $taskStage } else { Join-Path $taskStage "profiles/$taskId" }
+                New-Item -ItemType Directory -Path $taskDestination -Force | Out-Null
+                Get-ChildItem -LiteralPath $taskPageLocations[$taskId] | Where-Object Name -NE 'profiles' | Copy-Item -Destination $taskDestination -Recurse -Force
+                $taskIndex++
+            }
+            $taskNative = Join-Path $taskPluginTarget ($taskModel.name + '.streamDockProfile')
+            if (Test-Path -LiteralPath $taskNative) { Remove-Item -LiteralPath $taskNative }
+            # Windows PowerShell/.NET Framework otherwise writes backslash entry names.
+            $taskZip = [IO.Compression.ZipFile]::Open($taskNative, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+                foreach ($taskExportFile in (Get-ChildItem -LiteralPath $taskStage -Recurse -File)) {
+                    $taskEntry = $taskExportFile.FullName.Substring($taskStage.Length + 1).Replace('\', '/')
+                    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($taskZip, $taskExportFile.FullName, $taskEntry) | Out-Null
+                }
+            } finally { $taskZip.Dispose() }
+        } finally {
+            $taskResolvedStage = [IO.Path]::GetFullPath($taskStage)
+            if ($taskResolvedStage.StartsWith((Join-Path $taskTempBase 'OrbitDock-profile-'), [StringComparison]::OrdinalIgnoreCase)) {
+                Remove-Item -LiteralPath $taskResolvedStage -Recurse -Force
+            }
+        }
+    }
+}
 function Get-ExecutableDigest([string]$File) {
     $taskHash = [Security.Cryptography.SHA256]::Create()
     $taskStream = [IO.File]::OpenRead($File)
@@ -109,4 +192,4 @@ if ((Get-ExecutableDigest (Join-Path $taskPluginTarget 'orbitdock.exe')) -ne $ta
 }
 Write-Host "OrbitDock installed successfully: $taskPluginTarget"
 $taskPageCount = @($taskModels | ForEach-Object { $_.pages }).Count
-Write-Host "Installed plugin and $taskPageCount profile pages. Reopen Stream Dock and look for the OrbitDock action category and the OrbitDock 293S/N3/N1 profiles."
+Write-Host "Installed plugin; $taskPageCount bundled profile pages supplied (existing layouts preserved unless -ReplaceProfiles). Reopen Stream Dock and look for the OrbitDock action category and the OrbitDock 293S/N3/N1 profiles."
