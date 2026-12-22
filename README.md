@@ -2,7 +2,7 @@
 
 Unofficial Windows port of [cig-oss/sc-stardeck-plugin](https://github.com/cig-oss/sc-stardeck-plugin) for MiraBox Stream Dock. This project is unofficial and independent. It is neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.
 
-**Preview release:** automated protocol and simulated-host checks pass. Physical 293S/N3/N1 operation and a live Star Citizen connection still need validation; knob placement and information-screen behavior may vary by firmware.
+**Preview release:** automated protocol and simulated-host checks pass. Basic live status has been confirmed on one user's hardware. Broader device/function testing remains pending; knob placement and information-screen behavior may vary by firmware.
 
 Download the complete **OrbitDock-StreamDock.zip** from [Releases](https://github.com/halsoy/OrbitDock/releases). Extract it and use the included installer. The native plugin installer is available separately for manual installation.
 
@@ -13,9 +13,11 @@ Includes the native Rust telemetry/action engine, all 22 action types, the sourc
 ## Install
 
 1. Download and extract the complete release ZIP, then fully exit Stream Dock from its tray icon.
-2. Run `Install.ps1` from the extracted folder in PowerShell. If script policy blocks it, review the file and run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install.ps1` from that folder. For a source build, the same installer is in `dist/`. This adds OrbitDock and its profiles; it does not replace your existing profiles or modify the game's files.
+2. Double-click **Install.cmd** inside the extracted folder. Use your normal Windows account. It detects an existing Stream Dock data folder, installs the plugin/profiles, saves **OrbitDock-install.log**, and stays open so errors remain visible. No administrator rights are normally needed. For a source build, the same installer is in `dist/`.
 3. Reopen Stream Dock. Select each device and choose **OrbitDock 293S**, **OrbitDock N3**, or **OrbitDock N1** from the profile selector.
 4. If making your own layout, drag actions from the **OrbitDock** category. Their settings include **Global Plugin Settings** for game connection and demo mode.
+
+The installer checks existing app-data directories rather than assuming a destination. If no valid Stream Dock data folder exists, open the Stream Dock app once, exit it, and retry. If several folders exist, it lists them and stops; use `Install.cmd -StreamDockRoot "C:\path\to\the\actual\data\folder"` to select the app's folder. The selected folder must already contain Stream Dock configuration and plugin/profile directories. A custom data folder outside the detected app-data locations also requires this option. Run `Install.cmd -Diagnose` for a read-only installation check. If OrbitDock is absent from both the action category list and profile list, send the installation log; telemetry is not required for those to appear. Download the named **OrbitDock-StreamDock.zip** asset, not GitHub's **Source code** ZIP.
 
 `dist/store/com.community.orbitdock.sdPlugin` is also a plugin installation archive. The PowerShell installer adds the prepared native profiles as well, so use it for the complete setup. Keep the whole `dist` folder together when moving it to another PC. No Rust, Node.js or protobuf compiler is needed to run the built plugin.
 

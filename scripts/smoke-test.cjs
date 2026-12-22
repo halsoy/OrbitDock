@@ -12,6 +12,8 @@ assert.equal(manifest.Actions.length,22);
 assert.equal(manifest.CodePath,'orbitdock.exe');
 const installerName=manifest.UUID+'.sdPlugin';
 const installer=new Zip(path.join(root,'dist/store',installerName));
+const completeInstaller=new Zip(path.join(root,'dist/OrbitDock-StreamDock.zip'));
+for(const name of ['Install.cmd','Install.ps1'])assert(completeInstaller.readFile(name).equals(fs.readFileSync(path.join(root,name))),'Complete ZIP must contain the current '+name);
 assert(installer.getEntries().every(e=>e.entryName.startsWith(installerName+'/')),'Native installer folder must match its filename');
 assert(installer.getEntry(installerName+'/manifest.json'));
 for(const a of manifest.Actions){

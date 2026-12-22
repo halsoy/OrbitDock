@@ -1,4 +1,8 @@
-# OrbitDock v0.1.0-preview.2
+# OrbitDock v0.1.0-preview.3
+
+Adds a double-click `Install.cmd` launcher with a persistent result window and `OrbitDock-install.log`. Installation detects and validates existing Stream Dock data folders, rejects ambiguous/missing destinations instead of creating an assumed path, checks that Stream Dock is closed, and validates profile inputs before copying. A read-only `-Diagnose` mode reports whether the plugin and profiles are present. This improves diagnosis of installs that previously appeared to close without installing; a specific failure still requires its installer output to confirm the cause.
+
+## Preview 2 fix (included)
 
 Fixes the host-selection error found during live-game validation: Stream Dock passes a generated registration token, so OrbitDock now identifies its published executable independently of that token. Previously telemetry could connect while public action IDs were left untranslated and keys stayed at their default states. Existing profiles and game settings do not need to be reset.
 

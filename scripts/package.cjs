@@ -8,7 +8,7 @@ const write=(p,v)=>{fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileS
 const replace=s=>s.replaceAll(OLD,UUID).replaceAll('StarDeck','OrbitDock');
 const manifest=JSON.parse(replace(fs.readFileSync(path.join(source,'manifest.json'),'utf8')));
 manifest.Name=manifest.Category='OrbitDock'; manifest.Author='Community port; original engine by Cloud Imperium Games';
-manifest.Version='0.1.0.1'; manifest.Software.MinimumVersion='3.10';
+manifest.Version='0.1.0.2'; manifest.Software.MinimumVersion='3.10';
 manifest.Description='Unofficial, independent Star Citizen telemetry and controls for MiraBox Stream Dock. Neither endorsed nor supported by RSI or CIG.';
 manifest.CodePath=manifest.CodePathWin='orbitdock.exe';
 delete manifest.Profiles; // Stream Dock profiles are installed separately in its native flat format.
@@ -69,13 +69,13 @@ for(const model of models){
   index.push({...model,pages:ids});
 }
 write(path.join(dist,'profiles/index.json'),index);
-fs.copyFileSync(path.join(root,'Install.ps1'),path.join(dist,'Install.ps1'));
+for(const name of ['Install.ps1','Install.cmd'])fs.copyFileSync(path.join(root,name),path.join(dist,name));
 fs.copyFileSync(path.join(root,'README.md'),path.join(dist,'README.md'));
 for(const name of ['COMPATIBILITY.md','UPSTREAM.md','LICENSE','CIG-ASSET-LICENSE.md'])fs.copyFileSync(path.join(root,name),path.join(dist,name));
 const archive=new Zip(); archive.addLocalFolder(bundle,path.basename(bundle));
 fs.mkdirSync(path.join(dist,'store'),{recursive:true});
 archive.writeZip(path.join(dist,'store',UUID+'.sdPlugin'));
 const complete=new Zip();complete.addLocalFolder(bundle,path.basename(bundle));complete.addLocalFolder(path.join(dist,'profiles'),'profiles');
-for(const name of ['Install.ps1','README.md','COMPATIBILITY.md','UPSTREAM.md','LICENSE','CIG-ASSET-LICENSE.md'])complete.addLocalFile(path.join(dist,name));
+for(const name of ['Install.ps1','Install.cmd','README.md','COMPATIBILITY.md','UPSTREAM.md','LICENSE','CIG-ASSET-LICENSE.md'])complete.addLocalFile(path.join(dist,name));
 complete.writeZip(path.join(dist,'OrbitDock-StreamDock.zip'));
 console.log(`Packaged ${manifest.Actions.length} action types, ${models.length} device layouts, ${index.reduce((n,m)=>n+m.pages.length,0)} pages.`);

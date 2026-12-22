@@ -39,6 +39,8 @@ jobs:
           exit $LASTEXITCODE
       - name: Watcher offline tests
         run: node scripts/test-watcher.cjs
+      - name: Installer isolation and Windows PowerShell launcher tests
+        run: node scripts/test-installer.cjs
       - uses: actions/checkout@v4
         with:
           repository: cig-oss/sc-stardeck-plugin
