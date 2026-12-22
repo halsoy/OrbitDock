@@ -38,7 +38,10 @@ async fn receive(
 #[tokio::test]
 async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_game() {
     let game = MockServer::builder()
-        .actions([("v_lights", "lights_controller")])
+        .actions([
+            ("v_lights", "lights_controller"),
+            ("v_toggle_all_doors", "seat_general"),
+        ])
         .passphrase("orbitdock-functional-test")
         .trigger_status(TriggerGameActionStatus::Ok)
         .hang()
@@ -115,7 +118,33 @@ async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_
     .await;
     assert_eq!(inspector["action"], action);
     assert_eq!(inspector["payload"]["source"], "live");
-    assert_eq!(inspector["payload"]["actions"][0]["name"], "v_lights");
+    assert!(inspector["payload"]["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a["name"] == "v_lights"));
+
+    // A display gauge can acquire a game action through an inspector settings update.
+    // Press events may omit settings; the saved instance settings must still be used.
+    let gauge = format!("{UUID}.gauge");
+    send(&mut socket, json!({"event":"willAppear","action":gauge,"context":"doors-gauge","device":"n3",
+        "payload":{"controller":"Keypad","settings":{"field_id":"doors_open","press_kind":"none"}}})).await;
+    send(&mut socket, json!({"event":"didReceiveSettings","action":gauge,"context":"doors-gauge","device":"n3",
+        "payload":{"controller":"Keypad","settings":{"field_id":"doors_open","press_kind":"game","press_action":"v_toggle_all_doors","press_effect":"check"}}})).await;
+    send(&mut socket, json!({"event":"keyDown","action":gauge,"context":"doors-gauge","device":"n3","payload":{}})).await;
+    assert_eq!(
+        game.wait_for_trigger_calls(2, WAIT).await,
+        vec!["v_lights", "v_toggle_all_doors"]
+    );
+    receive(&mut socket, |v| {
+        v["event"] == "showOk" && v["context"] == "doors-gauge"
+    })
+    .await;
+    send(
+        &mut socket,
+        json!({"event":"keyUp","action":gauge,"context":"doors-gauge","device":"n3","payload":{}}),
+    )
+    .await;
     let dial = format!("{UUID}.encoder-instruments");
     send(
         &mut socket,
@@ -132,7 +161,10 @@ async fn mirabox_executable_round_trips_telemetry_actions_and_inspector_to_mock_
         .as_str()
         .unwrap()
         .starts_with("data:image/png;base64,"));
-    assert_eq!(game.counters().trigger_calls, vec!["v_lights"]);
+    assert_eq!(
+        game.counters().trigger_calls,
+        vec!["v_lights", "v_toggle_all_doors"]
+    );
     socket.close(None).await.unwrap();
     assert!(tokio::time::timeout(WAIT, child.wait())
         .await
