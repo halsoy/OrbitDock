@@ -20,6 +20,10 @@ The artwork count includes product/action icons, state variants, warning frames 
 
 ## Functions retained
 
+### Reported issue: Ironclad doors
+
+A live user test on the Ironclad found that both `v_open_all_doors` and `v_close_all_doors` operate the doors, while the Doors gauge remains OPEN even when the doors are visibly closed. The user also reported unexpected behavior from `v_toggle_all_doors`. Exterior-light telemetry and commands work on the same setup with Game Telemetry Actions enabled. The cause of the door discrepancy is unconfirmed: the raw `vehicle.state.doors.open_state` value and the toggle-command response still need to be captured. This is not a confirmed CIG defect or a validated door-status implementation. Separate Open and Close actions provide manual control, but the reported door state should not be relied on in this case.
+
 Live diagnosis on 21 December confirmed that the installed Alpha 5.0.0 game serves vehicle telemetry and master mode through the preserved CIG schema. It also exposed a host-selection bug: Stream Dock uses a generated runtime registration token rather than the manifest UUID. Preview 2 identifies the published `orbitdock.exe` independently of that token. The packaged-host checks and process-level mock-game round trip now use a generated token to cover this real launch behavior. Physical display validation remains pending.
 
 All 22 types are registered and exercised in the packaged executable: Trigger Action, State Toggle, Gauge, Annunciator, Game, Boost, Master Mode, Operator Mode, Quantum Drive, Navigation, Mission, Flight Instrument, Pilot, Ship Status, Profile Navigation, and the seven knob types (Master Mode, Flight Instruments, Ship, Navigation, Mission, Pilot and Game).
